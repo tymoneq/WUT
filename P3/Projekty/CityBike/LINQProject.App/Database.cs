@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Linq.Expressions;
 
 namespace LINQProject.APP;
 
@@ -11,13 +12,14 @@ public enum BikeType : byte
 
 public enum MemberType : byte
 {
+    UNKNOWN = 0,
     member,
     casual,
 }
 
 public sealed record class Station
 {
-    public required string StationId;
+    public required string StationID;
     public required string StationName;
 }
 
@@ -43,43 +45,69 @@ public class Database
     private readonly Dictionary<string, Station> _Station = [];
     private readonly Dictionary<string, BikeTrip> _BikeTrip = [];
 
-    private void AddStation(Station station)
+    public void AddStation(Station station)
     {
-        var stationID = station.StationId;
-        if (stationID == null)
+        var StationID = station.StationID;
+        if (StationID == null)
             return;
 
-        if (_Station.ContainsKey(stationID))
+        if (_Station.ContainsKey(StationID))
             return;
 
         if (station.StationName == null)
             return;
 
-        _Station.Add(stationID, station);
+        _Station.Add(StationID, station);
     }
 
-    private void AddBikeTrip(string rideID, BikeTrip trip)
+    public void AddBikeTrip(BikeTrip trip)
     {
-        if (_BikeTrip.ContainsKey(rideID))
+        if (_BikeTrip.ContainsKey(trip.RideID))
         {
             Console.WriteLine("ID already exist");
             return;
         }
-        _BikeTrip.Add(rideID, trip);
+        _BikeTrip.Add(trip.RideID, trip);
     }
 
-    public void ParseNewRecord(string[] line)
+    public BikeType GetBikeType(string? rideableType)
     {
-        if (line == null || line.Length == 0 || line.Length != 13)
+        if (rideableType == null)
         {
-            return;
+            return BikeType.UNKNOWN;
         }
-        var startStation = new Station { StationName = line[4], StationId = line[5] };
-        var endStation = new Station { StationName = line[6], StationId = line[7] };
-        AddStation(startStation);
-        AddStation(endStation);
-
+        else if (rideableType == "electric_bike")
+        {
+            return BikeType.electric_bike;
+        }
+        else if (rideableType == "classic_bike")
+        {
+            return BikeType.classic_bike;
+        }
+        return BikeType.UNKNOWN;
     }
 
+    public MemberType GetMemberType(string? member)
+    {
+        switch (member)
+        {
+            case null:
+                return MemberType.UNKNOWN;
+            case "casual":
+                return MemberType.casual;
+            case "member":
+                return MemberType.member;
+            default:
+                return MemberType.UNKNOWN;
+        }
+    }
+
+    public void Print()
+    {
+        foreach (var (k, v) in _Station)
+        {
+            Console.WriteLine(v);
+        }
+    }
 
 }

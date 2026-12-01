@@ -10,6 +10,14 @@ public enum BikeType : byte
     classic_bike,
 };
 
+public enum WeekDayType : byte
+{
+    UNKNOWN = 0,
+    Week,
+    Weekend,
+};
+
+
 public enum MemberType : byte
 {
     UNKNOWN = 0,
@@ -28,6 +36,15 @@ public record StationBalance(string StationId, int Rents, int Returns)
     public int NetBalance => Returns - Rents;
 }
 public record FaultBikesBalance(BikeType BikeType, int Count)
+{
+
+}
+public record DayAvgAnalysis(int Day, int NumberOfRides, double Avg)
+{
+
+}
+
+public record WeekDaysBikePreferences(BikeType BikeType, int Count, WeekDayType Type)
 {
 
 }
@@ -156,6 +173,63 @@ public class Database
            g.Key,
            g.Count()
        ));
+    }
+
+    public IEnumerable<WeekDaysBikePreferences> WeekendVsWeekDaysBikePreferences()
+    {
+        var weekDays = _BikeTrip.Where(v => v.Value.StartedAt.DayOfWeek is not DayOfWeek.Saturday and DayOfWeek.Sunday)
+        .GroupBy(v => v.Value.RideableType).Select(
+            g => new
+            {
+                BikeType = g.Key,
+                Count = g.Count(),
+            }
+        );
+        var weekendDays = _BikeTrip.Where(v => v.Value.StartedAt.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        .GroupBy(v => v.Value.RideableType).Select(
+            g => new
+            {
+                BikeType = g.Key,
+                Count = g.Count(),
+            }
+        );
+
+        return weekDays.Select(
+            w => new { w.BikeType, w.Count, Type = WeekDayType.Week }
+        ).Concat(weekendDays.Select(v => new { v.BikeType, v.Count, Type = WeekDayType.Weekend }))
+        .Select(b => new WeekDaysBikePreferences(
+            b.BikeType,
+            b.Count,
+            b.Type
+        ));
+    }
+
+    public IEnumerable<DayAvgAnalysis> MonthAnalysis()
+    {
+        int window = 7;
+
+        var monthAnalysis = _BikeTrip.GroupBy(v => v.Value.StartedAt.Day)
+        .Select(v => new
+        {
+            Day = v.Key,
+            NumberOfRides = v.Count()
+        }).OrderBy(v => v.Day);
+
+        return monthAnalysis.Select((day, index) =>
+        {
+            int windowStart = Math.Max(index - window + 1, 0);
+            int windowSize = index - windowStart + 1;
+
+            double avg = monthAnalysis.Skip(windowStart).Take(windowSize).Average(x => x.NumberOfRides);
+
+            return new DayAvgAnalysis(
+                 day.Day,
+                day.NumberOfRides,
+                Math.Round(avg, 1)
+
+            );
+
+        });
     }
 
 }

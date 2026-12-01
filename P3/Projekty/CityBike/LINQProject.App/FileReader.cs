@@ -72,6 +72,8 @@ public class ReadAndParseFile
     {
         var balance = _database.CalculateStationDeficit();
         var bikeBalances = _database.FaultBikes();
+        var dayOfTheWeekPreferences = _database.WeekendVsWeekDaysBikePreferences();
+        var monthAnalysis = _database.MonthAnalysis();
         foreach (var v in balance)
         {
             Console.WriteLine($"StationID: {v.StationId} balance: {v.NetBalance}");
@@ -84,6 +86,24 @@ public class ReadAndParseFile
         foreach (var v in bikeBalances)
         {
             Console.WriteLine($"BikeType: {v.BikeType} balance: {v.Count}");
+        }
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        foreach (var v in dayOfTheWeekPreferences)
+        {
+            Console.WriteLine($"BikeType: {v.BikeType} balance: {v.Count} WeekDayType {v.Type}");
+        }
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        foreach (var v in monthAnalysis)
+        {
+            Console.WriteLine($"Day of the Month: {v.Day} TotalRides: {v.NumberOfRides} AVG: {v.Avg}");
         }
     }
 

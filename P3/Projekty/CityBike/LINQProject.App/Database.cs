@@ -49,6 +49,8 @@ public record WeekDaysBikePreferences(BikeType BikeType, int Count, WeekDayType 
 
 }
 
+public record DurationBucketStat(string BucketName, int TripCount, double Percentage);
+
 public sealed record class BikeTrip
 {
     public required string RideID { get; init; }
@@ -230,6 +232,29 @@ public class Database
             );
 
         });
+    }
+
+    public IEnumerable<DurationBucketStat> GenerateTimeHistograms()
+    {
+        int totalRides = _BikeTrip.Count();
+        if (totalRides == 0)
+            return Enumerable.Empty<DurationBucketStat>();
+
+        return _BikeTrip.Select(v => (v.Value.EndedAt - v.Value.StartedAt).TotalMinutes)
+        .Where(minutes => minutes > 0).Select(minutes => minutes switch
+        {
+            < 5 => "1. Poniżej 5 min",
+            < 15 => "2. 5 - 15 min",
+            < 30 => "3. 15 - 30 min",
+            < 60 => "4. 30 - 60 min",
+            _ => "5. Powyżej 60 min"
+        }).GroupBy(bucket => bucket).Select(g => new DurationBucketStat(
+            g.Key,
+            g.Count(),
+            Math.Round((double)g.Count() / (double)totalRides * 100, 1)
+        )).OrderBy(x => x.BucketName); ;
+
+
     }
 
 }

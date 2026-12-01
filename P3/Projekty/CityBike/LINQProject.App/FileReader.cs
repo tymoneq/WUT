@@ -74,6 +74,7 @@ public class ReadAndParseFile
         var bikeBalances = _database.FaultBikes();
         var dayOfTheWeekPreferences = _database.WeekendVsWeekDaysBikePreferences();
         var monthAnalysis = _database.MonthAnalysis();
+        var bucketAnalysis = _database.GenerateTimeHistograms();
         foreach (var v in balance)
         {
             Console.WriteLine($"StationID: {v.StationId} balance: {v.NetBalance}");
@@ -104,6 +105,15 @@ public class ReadAndParseFile
         foreach (var v in monthAnalysis)
         {
             Console.WriteLine($"Day of the Month: {v.Day} TotalRides: {v.NumberOfRides} AVG: {v.Avg}");
+        }
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        foreach (var v in bucketAnalysis)
+        {
+            Console.WriteLine($"DBucket {v.BucketName} TotalRides: {v.TripCount} Percentage: {v.Percentage}");
         }
     }
 

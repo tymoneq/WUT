@@ -71,10 +71,19 @@ public class ReadAndParseFile
     public void LINQQuery()
     {
         var balance = _database.CalculateStationDeficit();
-
+        var bikeBalances = _database.FaultBikes();
         foreach (var v in balance)
         {
             Console.WriteLine($"StationID: {v.StationId} balance: {v.NetBalance}");
+        }
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        Console.WriteLine("-------------------------------------------");
+        foreach (var v in bikeBalances)
+        {
+            Console.WriteLine($"BikeType: {v.BikeType} balance: {v.Count}");
         }
     }
 

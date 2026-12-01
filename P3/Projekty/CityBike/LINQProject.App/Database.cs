@@ -27,6 +27,10 @@ public record StationBalance(string StationId, int Rents, int Returns)
 {
     public int NetBalance => Returns - Rents;
 }
+public record FaultBikesBalance(BikeType BikeType, int Count)
+{
+
+}
 
 public sealed record class BikeTrip
 {
@@ -117,12 +121,15 @@ public class Database
 
     public IEnumerable<StationBalance> CalculateStationDeficit()
     {
-        var rents = _BikeTrip.GroupBy(v => v.Value.StartStationID).Select(group => new
+        TimeSpan thresholdMax = new TimeSpan(9, 0, 0);
+        TimeSpan thresholdMin = new TimeSpan(7, 0, 0);
+
+        var rents = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay >= thresholdMin && v.Value.StartedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.StartStationID).Select(group => new
         {
             Key = group.Key,
             Count = group.Count(),
         });
-        var returns = _BikeTrip.GroupBy(v => v.Value.EndStationID).Select(
+        var returns = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay >= thresholdMin && v.Value.StartedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.EndStationID).Select(
             group => new
             {
                 Key = group.Key,
@@ -138,6 +145,17 @@ public class Database
             b.Sum(x => x.Rents),
             b.Sum(x => x.Returns)
          ));
+    }
+    public IEnumerable<FaultBikesBalance> FaultBikes()
+    {
+        TimeSpan threshold = new TimeSpan(0, 1, 30);
+        return _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay + threshold >= v.Value.EndedAt.TimeOfDay)
+       .Where(v => v.Value.StartStationID == v.Value.EndStationID)
+       .GroupBy(v => v.Value.RideableType)
+       .Select(g => new FaultBikesBalance(
+           g.Key,
+           g.Count()
+       ));
     }
 
 }

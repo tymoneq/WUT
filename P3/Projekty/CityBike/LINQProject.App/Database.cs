@@ -39,7 +39,7 @@ public record FaultBikesBalance(BikeType BikeType, int Count)
 {
 
 }
-public record DayAvgAnalysis(int Day, int NumberOfRides, double Avg)
+public record DayAvgAnalysis(DateTime Day, int NumberOfRides, double Avg)
 {
 
 }
@@ -59,8 +59,8 @@ public sealed record class BikeTrip
     public required DateTime EndedAt { get; init; }
     public string? StartStationID { get; init; }
     public string? EndStationID { get; init; }
-    public double StartLatitude { get; init; }
-    public double StartLongitude { get; init; }
+    public double? StartLatitude { get; init; }
+    public double? StartLongitude { get; init; }
     public double? EndLatitude { get; init; }
     public double? EndLongitude { get; init; }
 
@@ -76,13 +76,13 @@ public class Database
     public void AddStation(Station station)
     {
         var StationID = station.StationID;
-        if (StationID == null)
+        if (string.IsNullOrWhiteSpace(StationID))
             return;
 
         if (_Station.ContainsKey(StationID))
             return;
 
-        if (station.StationName == null)
+        if (string.IsNullOrWhiteSpace(station.StationName))
             return;
 
         _Station.Add(StationID, station);
@@ -148,10 +148,10 @@ public class Database
             Key = group.Key,
             Count = group.Count(),
         });
-        var returns = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay >= thresholdMin && v.Value.StartedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.EndStationID).Select(
+        var returns = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => !string.IsNullOrWhiteSpace(v.Value.EndStationID)).Where(v => v.Value.EndedAt.TimeOfDay >= thresholdMin && v.Value.EndedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.EndStationID).Select(
             group => new
             {
-                Key = group.Key,
+                group.Key,
                 Count = group.Count(),
             }
         );
@@ -160,15 +160,15 @@ public class Database
              w => new { w.Key, Rents = w.Count, Returns = 0 })
              .Concat(returns.Select(r => new { r.Key, Rents = 0, Returns = r.Count }))
          .GroupBy(g => g.Key).Select(b => new StationBalance(
-            b.Key,
+            (string)b.Key,
             b.Sum(x => x.Rents),
             b.Sum(x => x.Returns)
-         ));
+         )).OrderByDescending(x => x.NetBalance);
     }
     public IEnumerable<FaultBikesBalance> FaultBikes()
     {
         TimeSpan threshold = new TimeSpan(0, 1, 30);
-        return _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay + threshold >= v.Value.EndedAt.TimeOfDay)
+        return _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.EndedAt - v.Value.StartedAt <= threshold)
        .Where(v => v.Value.StartStationID == v.Value.EndStationID)
        .GroupBy(v => v.Value.RideableType)
        .Select(g => new FaultBikesBalance(
@@ -179,7 +179,7 @@ public class Database
 
     public IEnumerable<WeekDaysBikePreferences> WeekendVsWeekDaysBikePreferences()
     {
-        var weekDays = _BikeTrip.Where(v => v.Value.StartedAt.DayOfWeek is not DayOfWeek.Saturday and DayOfWeek.Sunday)
+        var weekDays = _BikeTrip.Where(v => v.Value.StartedAt.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
         .GroupBy(v => v.Value.RideableType).Select(
             g => new
             {
@@ -210,12 +210,12 @@ public class Database
     {
         int window = 7;
 
-        var monthAnalysis = _BikeTrip.GroupBy(v => v.Value.StartedAt.Day)
+        var monthAnalysis = _BikeTrip.GroupBy(v => v.Value.StartedAt.Date)
         .Select(v => new
         {
-            Day = v.Key,
+            Date = v.Key,
             NumberOfRides = v.Count()
-        }).OrderBy(v => v.Day);
+        }).OrderBy(v => v.Date).ToList();
 
         return monthAnalysis.Select((day, index) =>
         {
@@ -225,10 +225,9 @@ public class Database
             double avg = monthAnalysis.Skip(windowStart).Take(windowSize).Average(x => x.NumberOfRides);
 
             return new DayAvgAnalysis(
-                 day.Day,
+                 day.Date,
                 day.NumberOfRides,
                 Math.Round(avg, 1)
-
             );
 
         });
@@ -240,7 +239,7 @@ public class Database
         if (totalRides == 0)
             return Enumerable.Empty<DurationBucketStat>();
 
-        return _BikeTrip.Select(v => (v.Value.EndedAt - v.Value.StartedAt).TotalMinutes)
+        var v = _BikeTrip.Select(v => (v.Value.EndedAt - v.Value.StartedAt).TotalMinutes)
         .Where(minutes => minutes > 0).Select(minutes => minutes switch
         {
             < 5 => "1. Poniżej 5 min",
@@ -248,11 +247,14 @@ public class Database
             < 30 => "3. 15 - 30 min",
             < 60 => "4. 30 - 60 min",
             _ => "5. Powyżej 60 min"
-        }).GroupBy(bucket => bucket).Select(g => new DurationBucketStat(
+        }).ToList();
+        totalRides = v.Count();
+
+        return v.GroupBy(bucket => bucket).Select(g => new DurationBucketStat(
             g.Key,
             g.Count(),
             Math.Round((double)g.Count() / (double)totalRides * 100, 1)
-        )).OrderBy(x => x.BucketName); ;
+        )).OrderBy(x => x.BucketName);
 
 
     }

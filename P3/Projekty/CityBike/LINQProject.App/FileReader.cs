@@ -7,6 +7,13 @@ public class ReadAndParseFile
 
     private Database _database;
 
+    private string FillNanDouble(string val)
+    {
+        if (val == "")
+            return "-1";
+        return val;
+    }
+
     public ReadAndParseFile(string filePath)
     {
 
@@ -22,10 +29,10 @@ public class ReadAndParseFile
             var startStationID = reader.GetString("start_station_id");
             var endStationName = reader.GetString("end_station_name");
             var endStationID = reader.GetString("end_station_id");
-            var startLat = reader.GetString("start_lat");
-            var startLng = reader.GetString("start_lng");
-            var endLat = reader.GetString("end_lat");
-            var endLng = reader.GetString("end_lng");
+            var startLat = FillNanDouble(reader.GetString("start_lat"));
+            var startLng = FillNanDouble(reader.GetString("start_lng"));
+            var endLat = FillNanDouble(reader.GetString("end_lat"));
+            var endLng = FillNanDouble(reader.GetString("end_lng"));
             var memberCasual = reader.GetString("member_casual");
 
             var startStation = new Station { StationID = startStationID, StationName = startStationName };
@@ -37,21 +44,9 @@ public class ReadAndParseFile
             _database.AddStation(startStation);
             _database.AddStation(endStation);
 
-            if (startLat == "")
+            if (rideID == "" || startStationID == "" || startedAt == "" || endedAt == "")
             {
-                startLat = "-1";
-            }
-            if (startLng == "")
-            {
-                startLng = "-1";
-            }
-            if (endLat == "")
-            {
-                endLat = "-1";
-            }
-            if (endLng == "")
-            {
-                endLng = "-1";
+                continue;
             }
 
             var bikeTripRecord = new BikeTrip
@@ -71,9 +66,16 @@ public class ReadAndParseFile
             _database.AddBikeTrip(bikeTripRecord);
 
         }
+    }
 
-        _database.Print();
+    public void LINQQuery()
+    {
+        var balance = _database.CalculateStationDeficit();
 
+        foreach (var v in balance)
+        {
+            Console.WriteLine($"StationID: {v.StationId} balance: {v.NetBalance}");
+        }
     }
 
 

@@ -23,6 +23,11 @@ public sealed record class Station
     public required string StationName;
 }
 
+public record StationBalance(string StationId, int Rents, int Returns)
+{
+    public int NetBalance => Returns - Rents;
+}
+
 public sealed record class BikeTrip
 {
     public required string RideID { get; init; }
@@ -104,10 +109,35 @@ public class Database
 
     public void Print()
     {
-        foreach (var (k, v) in _Station)
+        foreach (var (k, v) in _BikeTrip)
         {
             Console.WriteLine(v);
         }
+    }
+
+    public IEnumerable<StationBalance> CalculateStationDeficit()
+    {
+        var rents = _BikeTrip.GroupBy(v => v.Value.StartStationID).Select(group => new
+        {
+            Key = group.Key,
+            Count = group.Count(),
+        });
+        var returns = _BikeTrip.GroupBy(v => v.Value.EndStationID).Select(
+            group => new
+            {
+                Key = group.Key,
+                Count = group.Count(),
+            }
+        );
+
+        return rents.Select(
+             w => new { w.Key, Rents = w.Count, Returns = 0 })
+             .Concat(returns.Select(r => new { r.Key, Rents = 0, Returns = r.Count }))
+         .GroupBy(g => g.Key).Select(b => new StationBalance(
+            b.Key,
+            b.Sum(x => x.Rents),
+            b.Sum(x => x.Returns)
+         ));
     }
 
 }

@@ -484,3 +484,4 @@ $RECYCLE.BIN/
 *.csv
 /data
 .vscode/
+out

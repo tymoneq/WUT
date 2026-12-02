@@ -212,12 +212,14 @@ public class ReadAndParseFile
         var dayOfTheWeekPreferences = _database.WeekendVsWeekDaysBikePreferences().ToList();
         var monthAnalysis = _database.MonthAnalysis().ToList();
         var bucketAnalysis = _database.GenerateTimeHistograms().ToList();
+        var commonTrails = _database.MostCommonTrails().ToList();
 
         PrintStationBalance(balance, 15);
         PrintFaultBikes(bikeBalances);
         PrintWeekPreferences(dayOfTheWeekPreferences);
         PrintMonthAnalysis(monthAnalysis);
         PrintDurationHistogram(bucketAnalysis);
+        PrintMostCommonTrails(commonTrails);
         Console.WriteLine();
     }
 
@@ -300,5 +302,18 @@ public class ReadAndParseFile
         Console.WriteLine($"  {new string('─', 20)} {new string('─', 10)} {new string('─', 8)}  {new string('─', 30)}");
         foreach (var v in buckets)
             Console.WriteLine($"  {v.BucketName,-20} {v.TripCount,10} {v.Percentage,7:F1}%  {Bar(v.Percentage, max)}");
+    }
+
+    private static void PrintMostCommonTrails(List<MostCommonBikeTrails> trails)
+    {
+        PrintHeader($"6. Najpopularniejsze trasy (top {trails.Count})");
+        Console.WriteLine($"  {"#",3} {"Stacja startowa",-30} {"Stacja końcowa",-30} {"Przejazdy",9}");
+        Console.WriteLine($"  {new string('─', 3)} {new string('─', 30)} {new string('─', 30)} {new string('─', 9)}");
+        int i = 1;
+        foreach (var v in trails)
+        {
+            string end = v.StartStation == v.EndStation ? "(ta sama stacja)" : v.EndStation;
+            Console.WriteLine($"  {i++,3} {Truncate(v.StartStation, 30),-30} {Truncate(end, 30),-30} {v.Count,9}");
+        }
     }
 }

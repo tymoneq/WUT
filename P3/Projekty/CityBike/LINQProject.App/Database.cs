@@ -272,23 +272,4 @@ public class Database
         .OrderByDescending(t => t.Count)
         .Take(top);
     }
-
-    public IEnumerable<StationPopularity> MostPopularStations(int top = 15)
-    {
-        var starts = _BikeTrip.Values
-            .Where(t => t.StartStationID != null)
-            .GroupBy(t => t.StartStationID!)
-            .Select(g => new { StationID = g.Key, Starts = g.Count(), Ends = 0 });
-        var ends = _BikeTrip.Values
-            .Where(t => t.EndStationID != null)
-            .GroupBy(t => t.EndStationID!)
-            .Select(g => new { StationID = g.Key, Starts = 0, Ends = g.Count() });
-
-        return starts.Concat(ends)
-            .GroupBy(x => x.StationID)
-            .Select(g => new { StationID = g.Key, Starts = g.Sum(x => x.Starts), Ends = g.Sum(x => x.Ends) })
-            .Join(_Station, x => x.StationID, s => s.Key, (x, s) => new StationPopularity(s.Value.StationName, x.Starts, x.Ends))
-            .OrderByDescending(x => x.Total)
-            .Take(top);
-    }
 }

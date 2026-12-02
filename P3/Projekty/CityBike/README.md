@@ -2,8 +2,8 @@
 
 Aplikacja konsolowa w C# (.NET 10), która wczytuje dane o przejazdach rowerów miejskich
 Citi Bike (Nowy Jork) i odpowiada na kilka pytań analitycznych przy pomocy zapytań LINQ.
-Wyniki są wyświetlane w konsoli jako tabele i wykresy (Spectre.Console),
-a opcjonalnie eksportowane do plików CSV.
+Wyniki są wypisywane na standardowe wyjście jako sformatowane tabele
+z prostymi wykresami słupkowymi rysowanymi znakami `█`.
 
 ## Dane
 
@@ -33,44 +33,46 @@ cd LINQProject.App
 dotnet run -c Release -- ../data
 ```
 
-Z eksportem wyników do CSV:
-
-```bash
-dotnet run -c Release -- ../data --export wyniki
-```
-
-Pliki CSV trafią do katalogu `wyniki/` (jeśli nie podano nazwy katalogu, domyślnie `wyniki`).
-
 Uwaga: dla pełnego miesiąca (~4,7 mln przejazdów) program potrzebuje ok. 2–3 GB RAM.
 
 ## Pytania i odpowiadające im zapytania
 
-Zapytania znajdują się w `Database.cs`, prezentacja wyników w `Report.cs`.
+Zapytania znajdują się w `Database.cs`, prezentacja wyników w `FileReader.cs`
+(metoda `LINQQuery` i metody pomocnicze `Print…`). Sekcje są wypisywane w kolejności z tabeli.
 
-| # | Pytanie | Metoda |
-|---|---------|--------|
-| 1 | Z których stacji rano (7:00–9:00) ubywa rowerów, a na których się gromadzą? | `CalculateStationDeficit` |
-| 2 | Które stacje są najpopularniejsze (starty + końce)? | `MostPopularStations` |
-| 3 | Jakie są najpopularniejsze trasy (stacja startowa → końcowa)? | `MostCommonTrails` |
-| 4 | Kiedy są godziny szczytu w dni robocze, a kiedy w weekend? | `PeakHoursWeekdayVsWeekend` |
-| 5 | Czym różnią się przejazdy członków (member) od użytkowników okazjonalnych (casual)? Czas, typ roweru, weekend, dystans i prędkość | `MemberVsCasual` |
-| 6 | Ile przejazdów jest każdego dnia (ze średnią kroczącą 7-dniową)? | `MonthAnalysis` |
-| 7 | Jak długo trwają przejazdy (histogram)? | `GenerateTimeHistograms` |
-| 8 | Czy w weekend wybiera się inne typy rowerów niż w dni robocze? | `WeekendVsWeekDaysBikePreferences` |
-| 9 | Ile jest podejrzanie krótkich przejazdów (< 90 s, powrót na tę samą stację) – potencjalnie usterkowe rowery? | `FaultBikes` |
+| # | Pytanie | Metoda | Prezentacja |
+|---|---------|--------|-------------|
+| 1 | Z których stacji rano (7:00–9:00) ubywa rowerów, a na których się gromadzą? | `CalculateStationDeficit` | 15 stacji z największą nadwyżką i 15 z największym deficytem |
+| 2 | Ile jest podejrzanie krótkich przejazdów (≤ 90 s, powrót na tę samą stację) – potencjalnie usterkowe rowery? | `FaultBikes` | tabela wg typu roweru z udziałem % i sumą |
+| 3 | Czy w weekend wybiera się inne typy rowerów niż w dni robocze? | `WeekendVsWeekDaysBikePreferences` | tabela typ roweru × (dni robocze, weekend) z udziałem % |
+| 4 | Ile przejazdów jest każdego dnia (ze średnią kroczącą 7-dniową)? | `MonthAnalysis` | tabela dzienna z wykresem słupkowym |
+| 5 | Jak długo trwają przejazdy (histogram)? | `GenerateTimeHistograms` | przedziały czasu z udziałem % i wykresem słupkowym |
+| 6 | Jakie są najpopularniejsze trasy (stacja startowa → końcowa)? | `MostCommonTrails` | top 15 tras; trasy kończące się na stacji startowej oznaczone „(ta sama stacja)” |
 
-Dystans w pytaniu 5 to odległość w linii prostej między punktami startu i końca
-(wzór haversine na podstawie współrzędnych GPS), liczona tylko dla przejazdów
-między różnymi stacjami trwających 2–120 minut.
+W `Database.cs` jest też metoda `MostPopularStations` (najpopularniejsze stacje: starty + końce),
+której wyniki nie są obecnie wyświetlane.
+
+## Przykładowy fragment wyniku
+
+```
+══════════════════════════════════════════════════════════════════════════════
+  5. Histogram czasu trwania przejazdów
+══════════════════════════════════════════════════════════════════════════════
+  Przedział             Przejazdy   Udział  Wykres
+  ──────────────────── ────────── ────────  ──────────────────────────────
+  1. Poniżej 5 min         996994    21.2%  █████████████
+  2. 5 - 15 min           2367444    50.5%  ██████████████████████████████
+  3. 15 - 30 min           997194    21.3%  █████████████
+  4. 30 - 60 min           282855     6.0%  ████
+  5. Powyżej 60 min         47949     1.0%  █
+```
 
 ## Struktura projektu
 
-- `Program.cs` – argumenty wywołania, wczytanie plików z katalogu
-- `FileReader.cs` – parsowanie CSV i walidacja wierszy
+- `Program.cs` – argumenty wywołania, wczytanie plików `.csv` z katalogu
+- `FileReader.cs` – parsowanie CSV, walidacja wierszy i wypisywanie wyników zapytań
 - `Database.cs` – modele danych (rekordy) i zapytania LINQ
-- `Report.cs` – wyświetlanie wyników (Spectre.Console) i eksport do CSV
 
 ## Biblioteki
 
 - [CsvHelper](https://www.nuget.org/packages/CsvHelper) – odczyt plików CSV
-- [Spectre.Console](https://spectreconsole.net/) – tabele i wykresy w konsoli

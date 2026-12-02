@@ -1,7 +1,5 @@
-using System.ComponentModel;
-using System.Linq.Expressions;
 
-namespace LINQProject.APP;
+namespace LINQProject.App;
 
 public enum BikeType : byte
 {
@@ -31,7 +29,7 @@ public sealed record class Station
     public required string StationName;
 }
 
-public record StationBalance(string StationId, int Rents, int Returns)
+public record StationBalance(string StationName, int Rents, int Returns)
 {
     public int NetBalance => Returns - Rents;
 }
@@ -49,7 +47,31 @@ public record WeekDaysBikePreferences(BikeType BikeType, int Count, WeekDayType 
 
 }
 
+public record MostCommonBikeTrails(string StartStation, string EndStation, int Count)
+{
+
+}
+
 public record DurationBucketStat(string BucketName, int TripCount, double Percentage);
+
+public record StationPopularity(string StationName, int Starts, int Ends)
+{
+    public int Total => Starts + Ends;
+}
+
+public record HourlyTraffic(int Hour, double WeekdayAvgPerDay, double WeekendAvgPerDay);
+
+public record MemberTypeStats(
+    MemberType Member,
+    int TripCount,
+    double SharePercent,
+    double AvgDurationMin,
+    double MedianDurationMin,
+    double ElectricPercent,
+    double WeekendPercent,
+    int PeakHour,
+    double AvgDistanceKm,
+    double AvgSpeedKmh);
 
 public sealed record class BikeTrip
 {
@@ -98,37 +120,7 @@ public class Database
         _BikeTrip.Add(trip.RideID, trip);
     }
 
-    public BikeType GetBikeType(string? rideableType)
-    {
-        if (rideableType == null)
-        {
-            return BikeType.UNKNOWN;
-        }
-        else if (rideableType == "electric_bike")
-        {
-            return BikeType.electric_bike;
-        }
-        else if (rideableType == "classic_bike")
-        {
-            return BikeType.classic_bike;
-        }
-        return BikeType.UNKNOWN;
-    }
 
-    public MemberType GetMemberType(string? member)
-    {
-        switch (member)
-        {
-            case null:
-                return MemberType.UNKNOWN;
-            case "casual":
-                return MemberType.casual;
-            case "member":
-                return MemberType.member;
-            default:
-                return MemberType.UNKNOWN;
-        }
-    }
 
     public void Print()
     {
@@ -143,12 +135,13 @@ public class Database
         TimeSpan thresholdMax = new TimeSpan(9, 0, 0);
         TimeSpan thresholdMin = new TimeSpan(7, 0, 0);
 
-        var rents = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => v.Value.StartedAt.TimeOfDay >= thresholdMin && v.Value.StartedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.StartStationID).Select(group => new
+        var rents = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID))
+        .Where(v => v.Value.StartedAt.TimeOfDay >= thresholdMin && v.Value.StartedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.StartStationID).Select(group => new
         {
-            Key = group.Key,
+            group.Key,
             Count = group.Count(),
         });
-        var returns = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.StartStationID)).Where(v => !string.IsNullOrWhiteSpace(v.Value.EndStationID)).Where(v => v.Value.EndedAt.TimeOfDay >= thresholdMin && v.Value.EndedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.EndStationID).Select(
+        var returns = _BikeTrip.Where(v => !string.IsNullOrWhiteSpace(v.Value.EndStationID)).Where(v => v.Value.EndedAt.TimeOfDay >= thresholdMin && v.Value.EndedAt.TimeOfDay <= thresholdMax).GroupBy(v => v.Value.EndStationID).Select(
             group => new
             {
                 group.Key,
@@ -159,10 +152,14 @@ public class Database
         return rents.Select(
              w => new { w.Key, Rents = w.Count, Returns = 0 })
              .Concat(returns.Select(r => new { r.Key, Rents = 0, Returns = r.Count }))
-         .GroupBy(g => g.Key).Select(b => new StationBalance(
-            (string)b.Key,
+         .GroupBy(g => g.Key).Where(g => !string.IsNullOrWhiteSpace(g.Key)).Select(b => new StationBalance(
+            b.Key!,
             b.Sum(x => x.Rents),
             b.Sum(x => x.Returns)
+         )).Join(_Station, v => v.StationName, s => s.Value.StationID, (v, s) => new StationBalance(
+            s.Value.StationName,
+            v.Rents,
+            v.Returns
          )).OrderByDescending(x => x.NetBalance);
     }
     public IEnumerable<FaultBikesBalance> FaultBikes()
@@ -235,12 +232,12 @@ public class Database
 
     public IEnumerable<DurationBucketStat> GenerateTimeHistograms()
     {
-        int totalRides = _BikeTrip.Count();
+        int totalRides = _BikeTrip.Count;
         if (totalRides == 0)
             return Enumerable.Empty<DurationBucketStat>();
 
         var v = _BikeTrip.Select(v => (v.Value.EndedAt - v.Value.StartedAt).TotalMinutes)
-        .Where(minutes => minutes > 0).Select(minutes => minutes switch
+        .Where(minutes => minutes >= 0).Select(minutes => minutes switch
         {
             < 5 => "1. Poniżej 5 min",
             < 15 => "2. 5 - 15 min",
@@ -248,15 +245,50 @@ public class Database
             < 60 => "4. 30 - 60 min",
             _ => "5. Powyżej 60 min"
         }).ToList();
-        totalRides = v.Count();
+        totalRides = v.Count;
 
         return v.GroupBy(bucket => bucket).Select(g => new DurationBucketStat(
             g.Key,
             g.Count(),
             Math.Round((double)g.Count() / (double)totalRides * 100, 1)
         )).OrderBy(x => x.BucketName);
-
-
+    }
+    public IEnumerable<MostCommonBikeTrails> MostCommonTrails(int top = 15)
+    {
+        return _BikeTrip.Where(v => v.Value.EndStationID != null)
+        .GroupBy(v => (v.Value.StartStationID, v.Value.EndStationID))
+        .Select(v => new
+        {
+            StartStationID = v.Key.StartStationID,
+            EndStationID = v.Key.EndStationID,
+            Count = v.Count()
+        })
+        .Join(_Station, trip => trip.StartStationID, station => station.Value.StationID, (trip, station) => new { trip, StartName = station.Value.StationName })
+        .Join(_Station, trip => trip.trip.EndStationID, station => station.Value.StationID, (trip, station) => new MostCommonBikeTrails(
+            trip.StartName,
+            station.Value.StationName,
+            trip.trip.Count
+         ))
+        .OrderByDescending(t => t.Count)
+        .Take(top);
     }
 
+    public IEnumerable<StationPopularity> MostPopularStations(int top = 15)
+    {
+        var starts = _BikeTrip.Values
+            .Where(t => t.StartStationID != null)
+            .GroupBy(t => t.StartStationID!)
+            .Select(g => new { StationID = g.Key, Starts = g.Count(), Ends = 0 });
+        var ends = _BikeTrip.Values
+            .Where(t => t.EndStationID != null)
+            .GroupBy(t => t.EndStationID!)
+            .Select(g => new { StationID = g.Key, Starts = 0, Ends = g.Count() });
+
+        return starts.Concat(ends)
+            .GroupBy(x => x.StationID)
+            .Select(g => new { StationID = g.Key, Starts = g.Sum(x => x.Starts), Ends = g.Sum(x => x.Ends) })
+            .Join(_Station, x => x.StationID, s => s.Key, (x, s) => new StationPopularity(s.Value.StationName, x.Starts, x.Ends))
+            .OrderByDescending(x => x.Total)
+            .Take(top);
+    }
 }

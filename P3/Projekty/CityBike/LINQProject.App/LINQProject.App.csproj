@@ -12,5 +12,6 @@
     <None Update="data\**">
     <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
   </None>
+    <PackageReference Include="Spectre.Console" Version="0.57.2" />
   </ItemGroup>
 </Project>

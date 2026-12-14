@@ -1,8 +1,11 @@
 #include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define MAXWORKERS 17
@@ -46,7 +49,7 @@ struct worker {
   unsigned int seed;
   pthread_t thread_pid;
   struct shop* shop;
-  volatile int* flag;
+  volatile atomic_int* flag;
   sigset_t* mask;
 };
 
@@ -77,11 +80,11 @@ void* worker(void* arg) {
   struct worker* curr_worker = (struct worker*)arg;
   printf("Worker %d: Reporting for the night shift!\n", curr_worker->worker_id);
 
-  for (int t = 0; t < 10; t++) {
-    int left = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
-    int right = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
+  while (1) {
+    int left = rand_r(&curr_worker->seed) % curr_worker->shop->n;
+    int right = rand_r(&curr_worker->seed) % curr_worker->shop->n;
     while (left == right) {
-      right = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
+      right = rand_r(&curr_worker->seed) % curr_worker->shop->n;
     }
     if (left > right) {
       SWAP(left, right);
@@ -94,27 +97,52 @@ void* worker(void* arg) {
       SWAP(curr_worker->shop->products[left],
            curr_worker->shop->products[right]);
     }
-    pthread_mutex_unlock(&(curr_worker->shop->mutexes[left]));
     pthread_mutex_unlock(&(curr_worker->shop->mutexes[right]));
+    pthread_mutex_unlock(&(curr_worker->shop->mutexes[left]));
 
     if (*curr_worker->flag == 1) {
       printf("Worker %d ended work because of signal\n",
              curr_worker->worker_id);
-      break;
+      return NULL;
     }
   }
 
   return NULL;
 }
 
+void handle_alarm(struct worker* worker) {
+  print_shop(worker->shop->products, worker->shop->n);
+}
+void block_all_shelves(struct worker* worker) {
+  for (int i = 0; i < worker->shop->n; i++)
+    HANDLE_ERR(pthread_mutex_lock(&worker->shop->mutexes[i]));
+}
+void free_all_shelves(struct worker* worker) {
+  for (int i = worker->shop->n-1; i >= 0; i--)
+    HANDLE_ERR(pthread_mutex_unlock(&worker->shop->mutexes[i]));
+}
+
 void* sig_handler(void* arg) {
   struct worker* curr_worker = (struct worker*)arg;
   int signo;
+  alarm(1);
   while (1) {
     HANDLE_ERR(sigwait(curr_worker->mask, &signo));
-    if (signo == SIGINT) {
-      *(curr_worker->flag) = 1;
-      break;
+    switch (signo) {
+      case SIGINT:
+        *(curr_worker->flag) = 1;
+        return NULL;
+      case SIGALRM:
+        block_all_shelves(curr_worker);
+        handle_alarm(curr_worker);
+        alarm(1);
+        free_all_shelves(curr_worker);
+        break;
+      case SIGUSR1:
+        block_all_shelves(curr_worker);
+        shuffle(curr_worker->shop->products, curr_worker->shop->n);
+        free_all_shelves(curr_worker);
+        break;
     }
   }
 
@@ -137,8 +165,10 @@ int main(int argc, char* argv[]) {
   sigset_t newMask, oldMask;
   sigemptyset(&newMask);
   sigaddset(&newMask, SIGINT);
+  sigaddset(&newMask, SIGALRM);
+  sigaddset(&newMask, SIGUSR1);
   HANDLE_ERR(pthread_sigmask(SIG_BLOCK, &newMask, &oldMask));
-  int flag = 0;
+  atomic_int flag = 0;
   srand(time(NULL));
   struct shop shop;
   shop.n = number_of_products;
@@ -159,15 +189,15 @@ int main(int argc, char* argv[]) {
   workers[MAXWORKERS - 1].flag = &flag;
   workers[MAXWORKERS - 1].mask = &newMask;
   HANDLE_ERR(pthread_create(&workers[MAXWORKERS - 1].thread_pid, NULL,
-                            sig_handler, (void**)&workers[MAXWORKERS - 1]));
+                            sig_handler, (void*)&workers[MAXWORKERS - 1]));
 
   for (int i = 0; i < number_of_workers; i++) {
     workers[i].worker_id = i;
     workers[i].shop = &shop;
-    workers[i].seed = rand() ^ i;
+    workers[i].seed = rand();
     workers[i].flag = &flag;
     HANDLE_ERR(pthread_create(&(workers[i].thread_pid), NULL, worker,
-                              (void**)&workers[i]));
+                              (void*)&workers[i]));
   }
 
   for (int i = 0; i < number_of_workers; i++) {

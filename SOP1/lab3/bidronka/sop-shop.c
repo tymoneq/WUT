@@ -1,0 +1,146 @@
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define MAXWORKERS 16
+#define MAXPRODUCTS 256
+#define ERR(source)                                                \
+  (perror(source), fprintf(stderr, "%s:%d\n", __FILE__, __LINE__), \
+   exit(EXIT_FAILURE))
+
+#define HANDLE_ERR(func)                                                             \
+    ({                                                                               \
+        int __result = func;                                                         \
+        if (__result)                                                                \
+        {                                                                            \
+            fprintf(stderr, #func);                                                  \
+            fprintf(stderr, ": %s %s:%d\n", strerror(__result), __FILE__, __LINE__); \
+            exit(EXIT_FAILURE);                                                      \
+        }                                                                            \
+    })
+
+
+#define SWAP(x, y)     \
+  do {                 \
+    typeof(x) __x = x; \
+    typeof(y) __y = y; \
+    x = __y;           \
+    y = __x;           \
+  } while (0)
+
+void usage(int argc, char* argv[]) {
+  printf("%s N M\n", argv[0]);
+  printf("\t8 <= N <= 256 - number of products\n");
+  printf("\t1 <= M <= 16 - number of workers\n");
+  exit(EXIT_FAILURE);
+}
+struct shop {
+  int products[MAXPRODUCTS];
+  pthread_mutex_t mutexes[MAXPRODUCTS];
+  int n;
+};
+
+struct worker {
+  unsigned int worker_id;
+  unsigned int seed;
+  pthread_t thread_pid;
+  struct shop* shop;
+};
+
+void shuffle(int* shop, int n) {
+  for (int i = n - 1; i > 0; i--) {
+    int j = rand() % (i + 1);
+    SWAP(shop[i], shop[j]);
+  }
+}
+
+void print_shop(int* shop, int n) {
+  for (int i = 0; i < n; i++)
+    printf("%3d ", shop[i]);
+  printf("\n");
+}
+
+void ms_sleep(unsigned int milli) {
+  time_t sec = (int)(milli / 1000);
+  milli = milli - (sec * 1000);
+  struct timespec ts = {0};
+  ts.tv_sec = sec;
+  ts.tv_nsec = milli * 1000000L;
+  if (nanosleep(&ts, &ts))
+    ERR("nanosleep");
+}
+
+void* worker(void* arg) {
+  struct worker* curr_worker = (struct worker*)arg;
+  printf("Worker %d: Reporting for the night shift!\n", curr_worker->worker_id);
+
+  for (int t = 0; t < 10; t++) {
+    int left = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
+    int right = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
+    while (left == right) {
+      right = rand_r(&curr_worker->seed) % curr_worker->shop->n + 1;
+    }
+    if (left > right) {
+      SWAP(left, right);
+    }
+    ms_sleep(100);
+    pthread_mutex_lock(&(curr_worker->shop->mutexes[left]));
+    pthread_mutex_lock(&(curr_worker->shop->mutexes[right]));
+    if (curr_worker->shop->products[left] >
+        curr_worker->shop->products[right]) {
+      SWAP(curr_worker->shop->products[left],
+           curr_worker->shop->products[right]);
+    }
+    pthread_mutex_unlock(&(curr_worker->shop->mutexes[left]));
+    pthread_mutex_unlock(&(curr_worker->shop->mutexes[right]));
+  }
+
+  return NULL;
+}
+
+int main(int argc, char* argv[]) {
+  if (argc != 3) {
+    usage(argc, argv);
+  }
+  int number_of_products = atoi(argv[1]);
+  int number_of_workers = atoi(argv[2]);
+
+  if (number_of_products < 8 || number_of_products > 256) {
+    usage(argc, argv);
+  }
+  if (number_of_workers < 1 || number_of_workers > 16) {
+    usage(argc, argv);
+  }
+  srand(time(NULL));
+  struct shop shop;
+  shop.n = number_of_products;
+  for (int i = 0; i < number_of_products; i++) {
+    shop.products[i] = i + 1;
+    int code = pthread_mutex_init(&shop.mutexes[i], NULL);
+    if (code != 0) {
+      ERR("Mutex");
+    }
+  }
+  shuffle(shop.products, shop.n);
+
+  struct worker workers[MAXWORKERS];
+  for (int i = 0; i < number_of_workers; i++) {
+    workers[i].worker_id = i;
+    workers[i].shop = &shop;
+    workers[i].seed = rand() ^ i;
+    HANDLE_ERR(pthread_create(&(workers[i].thread_pid), NULL, worker, (void**)&workers[i]));
+  }
+
+  for (int i = 0; i < number_of_workers; i++) {
+    HANDLE_ERR(pthread_join(workers[i].thread_pid, NULL));
+  }
+
+  for (int i = 0; i < number_of_products; i++) {
+    HANDLE_ERR(pthread_mutex_destroy(&shop.mutexes[i]));
+  }
+
+  return 0;
+}

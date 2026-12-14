@@ -5,23 +5,21 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define MAXWORKERS 16
+#define MAXWORKERS 17
 #define MAXPRODUCTS 256
 #define ERR(source)                                                \
   (perror(source), fprintf(stderr, "%s:%d\n", __FILE__, __LINE__), \
    exit(EXIT_FAILURE))
 
-#define HANDLE_ERR(func)                                                             \
-    ({                                                                               \
-        int __result = func;                                                         \
-        if (__result)                                                                \
-        {                                                                            \
-            fprintf(stderr, #func);                                                  \
-            fprintf(stderr, ": %s %s:%d\n", strerror(__result), __FILE__, __LINE__); \
-            exit(EXIT_FAILURE);                                                      \
-        }                                                                            \
-    })
-
+#define HANDLE_ERR(func)                                                       \
+  ({                                                                           \
+    int __result = func;                                                       \
+    if (__result) {                                                            \
+      fprintf(stderr, #func);                                                  \
+      fprintf(stderr, ": %s %s:%d\n", strerror(__result), __FILE__, __LINE__); \
+      exit(EXIT_FAILURE);                                                      \
+    }                                                                          \
+  })
 
 #define SWAP(x, y)     \
   do {                 \
@@ -48,6 +46,8 @@ struct worker {
   unsigned int seed;
   pthread_t thread_pid;
   struct shop* shop;
+  volatile int* flag;
+  sigset_t* mask;
 };
 
 void shuffle(int* shop, int n) {
@@ -96,6 +96,26 @@ void* worker(void* arg) {
     }
     pthread_mutex_unlock(&(curr_worker->shop->mutexes[left]));
     pthread_mutex_unlock(&(curr_worker->shop->mutexes[right]));
+
+    if (*curr_worker->flag == 1) {
+      printf("Worker %d ended work because of signal\n",
+             curr_worker->worker_id);
+      break;
+    }
+  }
+
+  return NULL;
+}
+
+void* sig_handler(void* arg) {
+  struct worker* curr_worker = (struct worker*)arg;
+  int signo;
+  while (1) {
+    HANDLE_ERR(sigwait(curr_worker->mask, &signo));
+    if (signo == SIGINT) {
+      *(curr_worker->flag) = 1;
+      break;
+    }
   }
 
   return NULL;
@@ -114,6 +134,11 @@ int main(int argc, char* argv[]) {
   if (number_of_workers < 1 || number_of_workers > 16) {
     usage(argc, argv);
   }
+  sigset_t newMask, oldMask;
+  sigemptyset(&newMask);
+  sigaddset(&newMask, SIGINT);
+  HANDLE_ERR(pthread_sigmask(SIG_BLOCK, &newMask, &oldMask));
+  int flag = 0;
   srand(time(NULL));
   struct shop shop;
   shop.n = number_of_products;
@@ -127,20 +152,34 @@ int main(int argc, char* argv[]) {
   shuffle(shop.products, shop.n);
 
   struct worker workers[MAXWORKERS];
+
+  workers[MAXWORKERS - 1].worker_id = MAXWORKERS;
+  workers[MAXWORKERS - 1].shop = &shop;
+  workers[MAXWORKERS - 1].seed = rand();
+  workers[MAXWORKERS - 1].flag = &flag;
+  workers[MAXWORKERS - 1].mask = &newMask;
+  HANDLE_ERR(pthread_create(&workers[MAXWORKERS - 1].thread_pid, NULL,
+                            sig_handler, (void**)&workers[MAXWORKERS - 1]));
+
   for (int i = 0; i < number_of_workers; i++) {
     workers[i].worker_id = i;
     workers[i].shop = &shop;
     workers[i].seed = rand() ^ i;
-    HANDLE_ERR(pthread_create(&(workers[i].thread_pid), NULL, worker, (void**)&workers[i]));
+    workers[i].flag = &flag;
+    HANDLE_ERR(pthread_create(&(workers[i].thread_pid), NULL, worker,
+                              (void**)&workers[i]));
   }
 
   for (int i = 0; i < number_of_workers; i++) {
     HANDLE_ERR(pthread_join(workers[i].thread_pid, NULL));
   }
 
+  HANDLE_ERR(pthread_join(workers[MAXWORKERS - 1].thread_pid, NULL));
   for (int i = 0; i < number_of_products; i++) {
     HANDLE_ERR(pthread_mutex_destroy(&shop.mutexes[i]));
   }
+
+  HANDLE_ERR(pthread_sigmask(SIG_UNBLOCK, &newMask, &oldMask));
 
   return 0;
 }

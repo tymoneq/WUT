@@ -1,0 +1,6 @@
+1. Wstęp mapa terytorium kompilatora, jakie są fazy co się dzieje pipline frontend middle end backend
+2. Róznica między interpreterem a kompilatorem
+3. Jak działa LLVM i dlaczego jest zajebisty
+4. Pokazanie etapów w LLVM i dlaczego modularność jest super
+5. Jak sprawdzić czy kompilator działa poprawnie
+6. Pokazanie IR w LLVM na przykładzie kaleidoskopa

@@ -1,0 +1,890 @@
+\documentclass[polish]{beamer}
+
+% --- Pakiety -------------------------------------------------------
+
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{amsmath, mathtools, amssymb, stmaryrd}
+\usefonttheme{professionalfonts} % Włącza oryginalne fonty LaTeXa w matematyce
+\usepackage{xcolor} % Pakiet do definiowania kolorów
+\definecolor{bordowy}{RGB}{180, 0, 0} % Bordowy w modelu RGB
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, shapes.geometric}
+
+% --- Użyteczne ustawienia -------------------------------------------
+
+\usetheme{Berkeley}
+\usecolortheme{beaver}
+
+\setbeamertemplate{navigation symbols}{}
+
+\setbeamercolor{block title}{bg=gray!40, fg=bordowy} % Czerwony tytuł z białym tekstem
+\setbeamercolor{block body}{bg=gray!15,fg=black} % Szare tło treści z czarnym tekstem
+
+% --- Ustawienia bibliografii ----------------------------------------
+
+  \setbeamertemplate{bibliography item}[text]
+  \setbeamercolor*{bibliography entry author}{parent=black}
+  \setbeamercolor*{bibliography entry location}{parent=black}
+  \setbeamercolor*{bibliography item}{parent=black}
+  \setbeamercolor*{bibliography entry note}{parent=black}
+
+
+% --- SIDEBAR --------------------------------------------------------
+\makeatletter
+\setbeamertemplate{sidebar left}{
+  \insertverticalnavigation{\beamer@sidebarwidth}%
+  \vfill
+}
+\makeatother
+
+
+% --- PRZESUNIECIE DLA STRONY TYTULOWEJ -----------------------------
+\makeatletter
+\newlength{\szerokoscSlide}
+\setlength{\szerokoscSlide}{\paperwidth}
+\addtolength{\szerokoscSlide}{-2cm} % Zmniejszamy o 2cm, zeby box z tytułem
+% nie zajmowal calej szerokosci
+\newcommand{\startodkrawedzi}{
+  \hspace*{-\beamer@sidebarwidth}% Cofnij o szerokość paska bocznego
+  \hspace*{-\beamer@leftmargin}% Cofnij o domyślny margines tekstu
+}
+\makeatother
+
+
+% --- Dolny pasek ----------------------------------------------------
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+      \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1.1ex,right]{author in head/foot}%
+      \insertshortauthor\hspace{1.2em}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.43\paperwidth,ht=2.5ex,dp=1.1ex,left]{title in head/foot}%
+      \hspace{1.2em}\insertshorttitle
+    \end{beamercolorbox}%
+  }%
+  \begin{beamercolorbox}[wd=.07\paperwidth,ht=2.5ex,dp=1.1ex,center]{date in head/foot}%
+\insertframenumber/\inserttotalframenumber
+\end{beamercolorbox}%
+  \vskip0pt%
+}
+
+% --- KOLORY sidebara -----------------------------------------------
+\setbeamercolor{sidebar canvas}{bg=gray!15}
+\setbeamercolor{section in sidebar}{fg=bordowy,bg=gray!15}
+\setbeamercolor{section in sidebar shaded}{fg=black!45,bg=gray!15}
+\setbeamercolor{subsection in sidebar}{fg=bordowy,bg=gray!15}
+\setbeamercolor{subsection in sidebar shaded}{fg=black!45,bg=gray!15}
+
+% --- Wygląd numeracji w spisie treści ------------------------------
+\setbeamertemplate{section in toc}{%
+  {\color{bordowy}\large$\bullet$}\hspace{0.6em}\inserttocsection\par
+}
+\setbeamertemplate{subsection in toc}{%
+{\hspace{1em}\color{bordowy}\large$\bullet$}\hspace{0.6em}\inserttocsubsection\par
+}
+
+% --- Listingi kodu -------------------------------------------------
+\lstdefinelanguage{LLVM}{
+  morekeywords={define,declare,double,i1,i8,i32,i64,ptr,label,br,ret,phi,
+    fmul,fadd,fsub,fcmp,one,ult,olt,call,alloca,load,store,add,mul,sub,
+    icmp,slt,sgt,eq,uitofp,nsw},
+  sensitive=true,
+  morecomment=[l]{;},
+  morestring=[b]"
+}
+\lstdefinelanguage{Kaleidoscope}{
+  morekeywords={def,extern,if,then,else,for,in,var},
+  sensitive=true,
+  morecomment=[l]{\#}
+}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{bordowy}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{blue!60!black},
+  backgroundcolor=\color{gray!8},
+  frame=single,
+  rulecolor=\color{gray!40},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true,
+  aboveskip=0.4em,
+  belowskip=0.4em
+}
+
+% --- Style TikZ ----------------------------------------------------
+\tikzset{
+  etap/.style={draw=bordowy, fill=gray!10, rounded corners=2pt,
+    minimum height=0.8cm, minimum width=1.5cm, align=center,
+    font=\scriptsize},
+  dane/.style={draw=gray!60, fill=white, rounded corners=2pt,
+    minimum height=0.6cm, align=center, font=\scriptsize\ttfamily},
+  strz/.style={-{Stealth[length=2mm]}, thick, gray!70!black},
+  grupa/.style={draw=bordowy, dashed, rounded corners=4pt, inner sep=4pt}
+}
+
+
+% --- Dane do prezentacji -------------------------------------------
+
+\title[Jak napisać własny język]{Jak napisać własny język programowania?}
+\subtitle{Kompilatory, LLVM i Kaleidoscope}
+\author[Tymon Tumialis]{Tymon Tumialis}
+\institute{Seminarium Koła Naukowego Data Science}
+\date[2026]{2026}
+\logo{\includegraphics[height=1cm]{Grafiki/KNDS_logo_bez_napisu.png}}
+
+% --- Slajdy --------------------------------------------------------
+
+\begin{document}
+
+% Slajd tytułowy - nie zmieniać
+\begin{frame}[plain]
+  \startodkrawedzi
+  \hspace{1cm} % Lewy margines
+  \begin{minipage}[c][\textheight]{\szerokoscSlide}
+    \centering
+    \titlepage
+    \vspace{-1cm}
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.4\textwidth]{Grafiki/KNDS_logo_pełne.png}
+      \hspace{2em}
+      \includegraphics[width=0.45\textwidth]{Grafiki/politechnika.png}
+    \end{figure}
+  \end{minipage}
+\end{frame}
+
+% Spis treści
+\begin{frame}
+\frametitle{Spis treści}
+\tableofcontents
+\end{frame}
+
+% ===================================================================
+\section{Mapa kompilatora}
+% ===================================================================
+
+\subsection{Czym jest kompilator}
+\begin{frame}{Czym jest kompilator?}
+  \begin{block}{Definicja}
+    \textbf{Kompilator} to program, który tłumaczy program zapisany
+    w języku \emph{źródłowym} na równoważny program w języku
+    \emph{docelowym} (najczęściej kod maszynowy).
+  \end{block}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item Wejście: tekst (ciąg znaków) napisany przez człowieka.
+    \item Wyjście: instrukcje zrozumiałe dla procesora.
+    \item Wymaganie kluczowe: \alert{zachowanie semantyki} --
+          program po tłumaczeniu ma robić dokładnie to samo.
+    \item Wymaganie dodatkowe: wynik ma być \emph{szybki} i \emph{mały}.
+  \end{itemize}
+
+  \vspace{0.5em}
+  \begin{exampleblock}{Intuicja}
+    Kompilator to tłumacz, który najpierw \emph{rozumie} tekst,
+    a dopiero potem pisze go w innym języku -- nie tłumaczy słowo po słowie.
+  \end{exampleblock}
+\end{frame}
+
+\subsection{Pipeline}
+\begin{frame}{Mapa terytorium: fazy kompilacji}
+  \centering
+  \resizebox{!}{0.74\textheight}{%
+  \begin{tikzpicture}[node distance=0.35cm]
+    % Frontend
+    \node[etap] (lex) {Lekser};
+    \node[etap, below=of lex] (par) {Parser};
+    \node[etap, below=of par] (sem) {Analiza\\semantyczna};
+    % Middle-end
+    \node[etap, right=1.2cm of par] (ir) {Generacja\\IR};
+    \node[etap, below=of ir] (opt) {Optymalizacje\\na IR};
+    % Backend
+    \node[etap, right=1.2cm of ir] (isel) {Wybór\\instrukcji};
+    \node[etap, below=of isel] (reg) {Alokacja\\rejestrów};
+    \node[etap, below=of reg] (emit) {Emisja\\kodu};
+
+    \node[dane, above=0.75cm of lex] (src) {kod.src};
+    \node[dane, below=0.5cm of emit] (bin) {a.out};
+
+    \draw[strz] (src) -- (lex);
+    \draw[strz] (lex) -- node[right, font=\tiny]{tokeny} (par);
+    \draw[strz] (par) -- node[right, font=\tiny]{AST} (sem);
+    \draw[strz] (sem.east) -- ++(0.6,0) |- (ir.west);
+    \draw[strz] (ir) -- (opt);
+    \draw[strz] (opt.east) -- ++(0.6,0) |- (isel.west);
+    \draw[strz] (isel) -- (reg);
+    \draw[strz] (reg) -- (emit);
+    \draw[strz] (emit) -- (bin);
+
+    \begin{scope}[on background layer]
+      \node[grupa, fit=(lex)(sem), label={[font=\small\bfseries, text=bordowy]above:Frontend}] {};
+      \node[grupa, fit=(ir)(opt), label={[font=\small\bfseries, text=bordowy]above:Middle-end}] {};
+      \node[grupa, fit=(isel)(emit), label={[font=\small\bfseries, text=bordowy]above:Backend}] {};
+    \end{scope}
+  \end{tikzpicture}}
+
+  \vspace{0.3em}
+  \footnotesize
+  Frontend zależy od \emph{języka}, backend od \emph{procesora},
+  a middle-end -- od niczego z nich.
+\end{frame}
+
+\begin{frame}[fragile]{Frontend: od tekstu do drzewa}
+  \textbf{1. Lekser (analiza leksykalna)} -- dzieli tekst na \emph{tokeny}:
+\begin{lstlisting}
+x = a + b * 2;
+-->  ID(x) ASSIGN ID(a) PLUS ID(b) STAR NUM(2) SEMI
+\end{lstlisting}
+
+  \textbf{2. Parser (analiza składniowa)} -- buduje \emph{drzewo składni} (AST)
+  zgodnie z gramatyką i priorytetami operatorów:
+
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[level distance=0.7cm,
+          level 1/.style={sibling distance=1.2cm},
+          level 2/.style={sibling distance=0.9cm},
+          level 3/.style={sibling distance=0.7cm},
+          every node/.style={font=\scriptsize\ttfamily}]
+        \node {=}
+          child {node {x}}
+          child {node {+}
+            child {node {a}}
+            child {node {*}
+              child {node {b}}
+              child {node {2}}}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \footnotesize
+      \textbf{3. Analiza semantyczna}
+      \begin{itemize}
+        \item czy \texttt{a}, \texttt{b} są zadeklarowane?
+        \item czy typy się zgadzają?
+        \item rozwiązywanie nazw (zasięgi)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Middle-end i backend}
+  \footnotesize
+  \begin{block}{Middle-end -- reprezentacja pośrednia (IR)}
+    \begin{itemize}
+      \item AST zamieniamy na prosty, „płaski'' język pośredni (IR).
+      \item Na IR działają optymalizacje niezależne od języka i procesora:
+        \begin{itemize}
+          \item zwijanie stałych (\texttt{2*3} $\to$ \texttt{6}),
+          \item usuwanie martwego kodu,
+          \item wstawianie funkcji (\emph{inlining}),
+          \item wyciąganie niezmienników z pętli.
+        \end{itemize}
+    \end{itemize}
+  \end{block}
+
+  \begin{block}{Backend -- generowanie kodu maszynowego}
+    \begin{itemize}
+      \item \textbf{wybór instrukcji} -- które instrukcje CPU realizują operacje IR,
+      \item \textbf{alokacja rejestrów} -- nieskończenie wiele zmiennych $\to$ kilkanaście rejestrów,
+      \item \textbf{szeregowanie} i emisja kodu asemblera / pliku obiektowego.
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+% ===================================================================
+\section{Interpreter a kompilator}
+% ===================================================================
+
+\begin{frame}{Interpreter a kompilator}
+  \centering
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.6cm]
+    \node[font=\small\bfseries, text=bordowy] (k) {Kompilator};
+    \node[dane, right=0.4cm of k] (s1) {kod};
+    \node[etap, right=of s1] (c) {kompilator};
+    \node[dane, right=of c] (exe) {program.exe};
+    \node[etap, right=of exe] (cpu1) {CPU};
+    \node[dane, below=0.3cm of cpu1] (we1) {dane};
+    \draw[strz] (s1) -- (c);
+    \draw[strz] (c) -- (exe);
+    \draw[strz] (exe) -- (cpu1);
+    \draw[strz] (we1) -- (cpu1);
+    \node[font=\tiny, below=0.05cm of c] {raz, przed uruchomieniem};
+
+    \node[font=\small\bfseries, text=bordowy, below=1.6cm of k] (i) {Interpreter};
+    \node[dane, right=0.4cm of i] (s2) {kod};
+    \node[etap, right=of s2] (int) {interpreter};
+    \node[dane, below=0.3cm of int] (we2) {dane};
+    \node[dane, right=of int] (wy) {wynik};
+    \draw[strz] (s2) -- (int);
+    \draw[strz] (we2) -- (int);
+    \draw[strz] (int) -- (wy);
+    \node[font=\tiny, above=0.05cm of int] {za każdym uruchomieniem};
+  \end{tikzpicture}}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{Kompilator} tłumaczy cały program \emph{z góry}, wynik
+          uruchamia procesor.
+    \item \textbf{Interpreter} sam \emph{wykonuje} program, instrukcja po
+          instrukcji (albo węzeł po węźle AST).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Porównanie}
+  \small
+  \begin{table}
+    \centering
+    \footnotesize
+    \begin{tabular}{|l||c|c|}
+      \hline
+      & \textbf{Kompilator} & \textbf{Interpreter} \\
+      \hline
+      Szybkość wykonania  & wysoka & niska \\
+      Czas „budowania''   & długi & brak \\
+      Błędy wykrywane     & przed uruchomieniem & w trakcie \\
+      Przenośność wyniku  & jeden CPU / OS & gdzie jest interpreter \\
+      Trudność napisania  & większa & mniejsza \\
+      \hline
+    \end{tabular}
+  \end{table}
+
+  \begin{exampleblock}{W praktyce granica jest rozmyta}
+    \begin{itemize}
+      \item \textbf{Bajtkod + maszyna wirtualna}: Java (JVM), Python (CPython), C\# (.NET).
+      \item \textbf{JIT} (\emph{just-in-time}) -- kompilacja w trakcie działania:
+            V8 (JavaScript), HotSpot, PyPy, Julia.
+      \item Kaleidoscope z tutoriala LLVM działa jako \emph{REPL z JIT-em}.
+    \end{itemize}
+  \end{exampleblock}
+\end{frame}
+
+% ===================================================================
+\section{LLVM}
+% ===================================================================
+
+\subsection{Czym jest LLVM}
+\begin{frame}{Czym jest LLVM?}
+  \begin{itemize}
+    \item Projekt rozpoczęty w 2000 r. przez \textbf{Chrisa Lattnera}
+          (University of Illinois) jako praca badawcza.
+    \item Dziś: zbiór \alert{bibliotek} do budowy kompilatorów, a nie
+          jeden kompilator.
+    \item Nazwa była skrótem od \emph{Low Level Virtual Machine} --
+          dziś to po prostu nazwa własna.
+  \end{itemize}
+
+  \begin{block}{Kto używa LLVM?}
+    \begin{itemize}
+      \item \textbf{Clang} (C, C++, Objective-C), \textbf{Rust}, \textbf{Swift},
+            \textbf{Julia}, \textbf{Zig}, Kotlin/Native, \ldots
+      \item Apple (Xcode), Google (Android NDK, Chrome), Sony (PS4/PS5), NVIDIA (CUDA).
+      \item Narzędzia ML: \textbf{MLIR}, TensorFlow XLA, Triton, PyTorch.
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+\subsection{Problem M$\times$N}
+\begin{frame}{Dlaczego LLVM jest świetny? Problem $M \times N$}
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+      j/.style={etap, minimum width=1.2cm, minimum height=0.5cm},
+      a/.style={etap, minimum width=1.2cm, minimum height=0.5cm, fill=white}]
+    % Bez LLVM
+    \node[font=\small\bfseries] at (1.5,2.1) {Bez wspólnego IR};
+    \foreach \l/\y in {C/1.2, Rust/0.4, Swift/-0.4, Twój/-1.2}
+      \node[j] (L\l) at (0,\y) {\l};
+    \foreach \t/\y in {x86/1.2, ARM/0.4, RISC-V/-0.4, Wasm/-1.2}
+      \node[a] (T\t) at (3,\y) {\t};
+    \foreach \l in {C, Rust, Swift, Twój}
+      \foreach \t in {x86, ARM, RISC-V, Wasm}
+        \draw[gray!60, -{Stealth[length=1.2mm]}] (L\l.east) -- (T\t.west);
+    \node[font=\scriptsize, text=bordowy] at (1.5,-1.9) {$M \cdot N = 16$ kompilatorów};
+
+    % Z LLVM
+    \begin{scope}[xshift=5.2cm]
+      \node[font=\small\bfseries] at (2,2.1) {Z LLVM IR};
+      \foreach \l/\y in {C/1.2, Rust/0.4, Swift/-0.4, Twój/-1.2}
+        \node[j] (M\l) at (0,\y) {\l};
+      \node[etap, fill=bordowy!15, minimum height=2.6cm, minimum width=0.9cm] (IR) at (2,0) {LLVM\\IR};
+      \foreach \t/\y in {x86/1.2, ARM/0.4, RISC-V/-0.4, Wasm/-1.2}
+        \node[a] (U\t) at (4,\y) {\t};
+      \foreach \l in {C, Rust, Swift, Twój}
+        \draw[strz] (M\l.east) -- (IR.west |- M\l);
+      \foreach \t in {x86, ARM, RISC-V, Wasm}
+        \draw[strz] (IR.east |- U\t) -- (U\t.west);
+      \node[font=\scriptsize, text=bordowy] at (2,-1.9) {$M + N = 8$ komponentów};
+    \end{scope}
+  \end{tikzpicture}}
+
+  \vspace{0.3em}
+  \footnotesize
+  Piszesz \textbf{tylko frontend} swojego języka -- optymalizacje i wszystkie
+  architektury dostajesz \alert{za darmo}.
+\end{frame}
+
+\begin{frame}{Co jeszcze dostajemy ,,w pakiecie''?}
+  \footnotesize
+  \begin{itemize}
+    \item \textbf{Dobrze zaprojektowany IR} w postaci SSA -- czytelny tekstowo,
+          z typami, łatwy do analizy.
+    \item \textbf{Setki gotowych optymalizacji}, rozwijanych od ponad 20 lat
+          przez Apple, Google, Intela, AMD, \ldots
+    \item \textbf{JIT} (ORC) -- ten sam IR można od razu wykonać w pamięci.
+    \item \textbf{Narzędzia}: debugger (LLDB), linker (LLD),
+          sanitizery, profilowanie, \texttt{clang-tidy}.
+    \item \textbf{API w C++} (oraz bindingi: C, Python, Rust \texttt{inkwell}, \ldots).
+    \item \textbf{Licencja} Apache 2.0 z wyjątkiem LLVM -- można używać komercyjnie.
+  \end{itemize}
+
+  \begin{alertblock}{Uczciwie o wadach}
+    \begin{itemize}
+      \item duży i wolny w kompilacji (szczególnie przy \texttt{-O2}),
+      \item API C++ zmienia się między wersjami.
+    \end{itemize}
+  \end{alertblock}
+\end{frame}
+
+% ===================================================================
+\section{Etapy w LLVM}
+% ===================================================================
+
+\subsection{Pipeline LLVM}
+\begin{frame}{Etapy kompilacji w LLVM}
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.45cm]
+    \node[dane] (c) {main.c};
+    \node[etap, right=of c] (clang) {clang\\\tiny(frontend)};
+    \node[dane, right=of clang] (ll1) {main.ll};
+    \node[etap, right=of ll1] (opt) {opt\\\tiny(optymalizacje)};
+    \node[dane, right=of opt] (ll2) {main.opt.ll};
+    \node[etap, below=0.9cm of ll2] (llc) {llc\\\tiny(backend)};
+    \node[dane, left=of llc] (o) {main.o};
+    \node[etap, left=of o] (lld) {lld\\\tiny(linker)};
+    \node[dane, left=of lld] (exe) {a.out};
+    \node[etap, above=0.5cm of ll1, fill=white] (lli) {lli\\\tiny(interpreter/JIT)};
+
+    \draw[strz] (c) -- (clang);
+    \draw[strz] (clang) -- (ll1);
+    \draw[strz] (ll1) -- (opt);
+    \draw[strz] (opt) -- (ll2);
+    \draw[strz] (ll2) -- (llc);
+    \draw[strz] (llc) -- (o);
+    \draw[strz] (o) -- (lld);
+    \draw[strz] (lld) -- (exe);
+    \draw[strz, dashed] (ll1) -- (lli);
+  \end{tikzpicture}}
+
+  \vspace{0.5em}
+  \begin{block}{Każdy etap to osobne narzędzie}
+    \small
+    \begin{tabular}{ll}
+      \texttt{clang -S -emit-llvm main.c} & C $\to$ LLVM IR \\
+      \texttt{opt -O2 -S main.ll} & IR $\to$ zoptymalizowany IR \\
+      \texttt{llc main.ll -filetype=obj} & IR $\to$ plik obiektowy \\
+      \texttt{lli main.ll} & wykonanie IR bez kompilacji \\
+    \end{tabular}
+  \end{block}
+\end{frame}
+
+\begin{frame}{Trzy postacie tego samego IR}
+  LLVM IR istnieje w trzech \alert{równoważnych} formach:
+  \begin{enumerate}
+    \item \textbf{w pamięci} -- obiekty C++ (\texttt{Module}, \texttt{Function},
+          \texttt{BasicBlock}, \texttt{Instruction}),
+    \item \textbf{tekstowo} -- pliki \texttt{.ll}, czytelne dla człowieka,
+    \item \textbf{binarnie} -- bitcode \texttt{.bc}, zwarty i szybki do wczytania.
+  \end{enumerate}
+
+  \vspace{0.5em}
+  \begin{exampleblock}{Konsekwencja}
+    Między dowolnymi dwoma etapami można \emph{zatrzymać się}, zapisać IR do pliku,
+    obejrzeć go, zmodyfikować ręcznie i \emph{wznowić} kompilację
+    (\texttt{llvm-as} / \texttt{llvm-dis}).
+  \end{exampleblock}
+\end{frame}
+
+\subsection{Modularność}
+\begin{frame}{Optymalizacje jako przebiegi (passes)}
+  \begin{itemize}
+    \item Każda optymalizacja to niezależny \textbf{przebieg} (\emph{pass}):
+          bierze IR, zwraca IR.
+    \item \texttt{-O2} to po prostu ustalona \emph{lista} przebiegów.
+    \item Można je dowolnie składać:
+  \end{itemize}
+  \begin{center}
+    \texttt{\small opt -passes='mem2reg,instcombine,gvn,simplifycfg' in.ll}
+  \end{center}
+
+  \begin{table}
+    \centering
+    \scriptsize
+    \begin{tabular}{|l|l|}
+      \hline
+      \textbf{Przebieg} & \textbf{Co robi} \\
+      \hline
+      \texttt{mem2reg} & zmienne z pamięci $\to$ rejestry SSA \\
+      \texttt{instcombine} & upraszcza wyrażenia (\texttt{x+0} $\to$ \texttt{x}) \\
+      \texttt{gvn} & usuwa powtórzone obliczenia \\
+      \texttt{licm} & wyciąga niezmienniki z pętli \\
+      \texttt{inline} & wstawia ciała funkcji \\
+      \texttt{simplifycfg} & upraszcza graf przepływu sterowania \\
+      \hline
+    \end{tabular}
+  \end{table}
+\end{frame}
+
+\begin{frame}{Dlaczego modularność jest super?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Dla twórcy języka}
+        \begin{itemize}
+          \item piszesz tylko frontend,
+          \item wybierasz potrzebne przebiegi,
+          \item dodajesz własne przebiegi specyficzne dla języka.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Dla twórcy sprzętu}
+        \begin{itemize}
+          \item piszesz tylko backend,
+          \item od razu obsługujesz C, C++, Rust, Swift, \ldots
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \begin{exampleblock}{Dla wszystkich}
+    \begin{itemize}
+      \item każdy etap da się \textbf{testować osobno},
+      \item błąd łatwo zlokalizować: wystarczy znaleźć przebieg, po którym IR
+            jest zły (\texttt{-print-after-all}, \texttt{llvm-reduce}),
+      \item ulepszenie jednego przebiegu przyspiesza \emph{wszystkie} języki.
+    \end{itemize}
+  \end{exampleblock}
+\end{frame}
+
+% ===================================================================
+\section{Testowanie kompilatora}
+% ===================================================================
+
+\begin{frame}{Jak sprawdzić, czy kompilator działa poprawnie?}
+  \footnotesize
+  \begin{block}{Co znaczy „poprawnie''?}
+    Dla każdego programu $P$ i wejścia $x$:
+    \[
+      \llbracket \text{kompiluj}(P) \rrbracket(x) \;=\; \llbracket P \rrbracket(x)
+    \]
+    -- skompilowany program zachowuje się tak, jak mówi semantyka języka.
+  \end{block}
+
+  \vspace{0.3em}
+  Nie da się sprawdzić wszystkich programów, więc łączymy wiele technik:
+  \begin{enumerate}
+    \item testy jednostkowe poszczególnych faz,
+    \item testy regresyjne IR (\texttt{lit} + \texttt{FileCheck}),
+    \item weryfikator IR,
+    \item testy end-to-end (uruchom i porównaj wynik),
+    \item testowanie różnicowe i fuzzing,
+    \item weryfikacja formalna.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile]{Testy w stylu LLVM: \texttt{lit} + \texttt{FileCheck}}
+  Test to plik IR z komentarzami: \texttt{RUN} mówi \emph{co uruchomić},
+  \texttt{CHECK} -- \emph{czego oczekujemy} na wyjściu.
+\begin{lstlisting}[language=LLVM]
+; RUN: opt -passes=instcombine -S %s | FileCheck %s
+
+define i32 @test(i32 %x) {
+; CHECK-LABEL: @test(
+; CHECK-NEXT:    ret i32 %x
+  %y = add i32 %x, 0
+  ret i32 %y
+}
+\end{lstlisting}
+  \begin{itemize}
+    \item Sprawdzamy, że \texttt{instcombine} usunął \texttt{x + 0}.
+    \item LLVM ma \alert{dziesiątki tysięcy} takich testów.
+    \item Ten sam mechanizm można użyć dla własnego języka: plik źródłowy
+          + oczekiwany IR / wynik.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Pozostałe techniki}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Weryfikator IR}
+        \texttt{verifyFunction} sprawdza, czy IR jest
+        \emph{poprawnie zbudowany} (typy, terminatory, SSA).
+        Pierwsza linia obrony przy pisaniu frontendu.
+      \end{block}
+      \begin{block}{Fuzzing}
+        Losowe / zmutowane wejścia (\textbf{libFuzzer}, AFL) --
+        szukamy awarii leksera, parsera i optymalizatora.
+      \end{block}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Testowanie różnicowe}
+        Ten sam program kompilujemy różnie (\texttt{-O0} vs \texttt{-O2},
+        clang vs gcc) i porównujemy wyniki. \textbf{Csmith} znalazł tak
+        setki błędów w GCC i LLVM.
+      \end{block}
+      \begin{block}{Weryfikacja formalna}
+        \textbf{Alive2} dowodzi poprawności optymalizacji LLVM,
+        \textbf{CompCert} -- kompilator C z dowodem w Coq.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===================================================================
+\section{Kaleidoscope}
+% ===================================================================
+
+\subsection{Język}
+\begin{frame}[fragile]{Kaleidoscope -- język z tutoriala LLVM}
+  \begin{itemize}
+    \item Zabawkowy język z oficjalnego tutoriala LLVM
+          \emph{„My First Language Frontend''}.
+    \item Jedyny typ: \texttt{double}. Są funkcje, \texttt{if/then/else},
+          pętle \texttt{for}, własne operatory.
+    \item Cały frontend (lekser, parser, AST, codegen) to ok. 1000 linii C++.
+  \end{itemize}
+
+\begin{lstlisting}[language=Kaleidoscope]
+# Liczby Fibonacciego
+def fib(x)
+  if x < 3 then
+    1
+  else
+    fib(x-1) + fib(x-2);
+
+extern sin(x);   # funkcja z biblioteki C
+
+fib(40);
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Jak z AST powstaje IR?}
+  Każdy węzeł AST ma metodę \texttt{codegen()}, która woła
+  \texttt{IRBuilder}:
+\begin{lstlisting}[language=C++]
+Value *BinaryExprAST::codegen() {
+  Value *L = LHS->codegen();
+  Value *R = RHS->codegen();
+  switch (Op) {
+  case '+': return Builder->CreateFAdd(L, R, "addtmp");
+  case '*': return Builder->CreateFMul(L, R, "multmp");
+  ...
+  }
+}
+\end{lstlisting}
+
+  \begin{itemize}
+    \item rekurencyjne przejście po drzewie (najpierw dzieci, potem rodzic),
+    \item \texttt{IRBuilder} dopisuje instrukcje na koniec bieżącego bloku,
+    \item nazwy (\texttt{"addtmp"}) to tylko podpowiedzi -- LLVM sam
+          dba o unikalność.
+  \end{itemize}
+\end{frame}
+
+\subsection{LLVM IR}
+\begin{frame}[fragile]{Pierwszy IR}
+\begin{lstlisting}[language=Kaleidoscope]
+def foo(x y) x*x + 2*x*y + y*y;
+\end{lstlisting}
+  \centering $\Downarrow$
+\begin{lstlisting}[language=LLVM]
+define double @foo(double %x, double %y) {
+entry:
+  %multmp  = fmul double %x, %x
+  %multmp1 = fmul double 2.000000e+00, %x
+  %multmp2 = fmul double %multmp1, %y
+  %addtmp  = fadd double %multmp, %multmp2
+  %multmp3 = fmul double %y, %y
+  %addtmp4 = fadd double %addtmp, %multmp3
+  ret double %addtmp4
+}
+\end{lstlisting}
+  \raggedright\footnotesize
+  \texttt{@} -- symbole globalne, \texttt{\%} -- wartości lokalne,
+  każda instrukcja ma jawny \alert{typ}.
+\end{frame}
+
+\begin{frame}{Anatomia LLVM IR}
+  \begin{itemize}
+    \item \textbf{Moduł} -- jednostka kompilacji: funkcje i zmienne globalne.
+    \item \textbf{Funkcja} -- lista \emph{bloków podstawowych}.
+    \item \textbf{Blok podstawowy} -- ciąg instrukcji bez skoków w środku,
+          zakończony \emph{terminatorem} (\texttt{br}, \texttt{ret}).
+    \item \textbf{Instrukcja} -- przypominają asembler, ale z typami
+          i \alert{nieskończoną liczbą rejestrów}.
+  \end{itemize}
+
+  \begin{block}{SSA -- Static Single Assignment}
+    Każda wartość (\texttt{\%x}) jest przypisana \textbf{dokładnie raz}.
+    \begin{itemize}
+      \item od razu wiadomo, skąd pochodzi każda wartość,
+      \item optymalizacje (np. usuwanie martwego kodu, GVN) stają się proste.
+    \end{itemize}
+    Ale co, gdy wartość zależy od tego, którędy przyszło sterowanie?
+  \end{block}
+\end{frame}
+
+\begin{frame}[fragile]{Rozgałęzienia i węzeł \texttt{phi}}
+\begin{lstlisting}[language=Kaleidoscope]
+def baz(x) if x then foo() else bar();
+\end{lstlisting}
+\begin{lstlisting}[language=LLVM]
+define double @baz(double %x) {
+entry:
+  %ifcond = fcmp one double %x, 0.000000e+00
+  br i1 %ifcond, label %then, label %else
+then:
+  %calltmp = call double @foo()
+  br label %ifcont
+else:
+  %calltmp1 = call double @bar()
+  br label %ifcont
+ifcont:
+  %iftmp = phi double [ %calltmp, %then ], [ %calltmp1, %else ]
+  ret double %iftmp
+}
+\end{lstlisting}
+  \footnotesize
+  \texttt{phi} wybiera wartość w zależności od tego, \emph{z którego bloku}
+  przyszliśmy -- tak SSA radzi sobie z rozgałęzieniami.
+\end{frame}
+
+\begin{frame}[fragile]{Optymalizacje w akcji}
+\begin{lstlisting}[language=Kaleidoscope]
+def test(x) (1+2+x)*(x+(1+2));
+\end{lstlisting}
+  \textbf{Bez przebiegów} (tylko zwijanie stałych w \texttt{IRBuilder}):
+\begin{lstlisting}[language=LLVM]
+define double @test(double %x) {
+entry:
+  %addtmp  = fadd double 3.000000e+00, %x
+  %addtmp1 = fadd double %x, 3.000000e+00
+  %multmp  = fmul double %addtmp, %addtmp1
+  ret double %multmp
+}
+\end{lstlisting}
+  \textbf{Po} \texttt{instcombine}, \texttt{reassociate}, \texttt{gvn}, \texttt{simplifycfg}:
+\begin{lstlisting}[language=LLVM]
+define double @test(double %x) {
+entry:
+  %addtmp = fadd double %x, 3.000000e+00
+  %multmp = fmul double %addtmp, %addtmp
+  ret double %multmp
+}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Droga Kaleidoscope -- podsumowanie}
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.4cm]
+    \node[dane] (src) {def fib(x) ...};
+    \node[etap, right=of src] (lex) {Lekser\\\tiny gettok()};
+    \node[etap, right=of lex] (par) {Parser\\\tiny ParseExpr()};
+    \node[etap, right=of par] (cg) {codegen()\\\tiny IRBuilder};
+    \node[etap, below=0.8cm of cg] (fpm) {Przebiegi\\\tiny FunctionPassManager};
+    \node[etap, left=of fpm] (jit) {JIT (ORC)\\\tiny wykonanie};
+    \node[etap, left=of jit, fill=white] (obj) {plik .o\\\tiny TargetMachine};
+    \draw[strz] (src) -- (lex);
+    \draw[strz] (lex) -- (par);
+    \draw[strz] (par) -- (cg);
+    \draw[strz] (cg) -- (fpm);
+    \draw[strz] (fpm) -- (jit);
+    \draw[strz, dashed] (fpm.south) -- ++(0,-0.3) -| (obj.south);
+    \begin{scope}[on background layer]
+      \node[grupa, fit=(lex)(par)(cg), label={[font=\scriptsize\bfseries, text=bordowy]above:piszemy sami}] {};
+      \node[grupa, fit=(fpm)(obj), label={[font=\scriptsize\bfseries, text=bordowy]below:dostajemy od LLVM}, yshift=-2pt] {};
+    \end{scope}
+  \end{tikzpicture}}
+
+  \vspace{0.8em}
+  \begin{exampleblock}{Wniosek}
+    Własny język z kompilacją do kodu maszynowego dla wielu architektur
+    to ok. 1000 linii kodu -- \alert{bo resztę robi LLVM}.
+  \end{exampleblock}
+\end{frame}
+
+% ===================================================================
+\section{Podsumowanie}
+% ===================================================================
+
+\begin{frame}{Podsumowanie}
+  \footnotesize
+  \begin{itemize}
+    \item Kompilator = \textbf{frontend} (język) + \textbf{middle-end} (IR,
+          optymalizacje) + \textbf{backend} (procesor).
+    \item Interpreter wykonuje, kompilator tłumaczy -- w praktyce często
+          łączymy oba podejścia (bajtkod, JIT).
+    \item \textbf{LLVM} zamienia problem $M \times N$ w $M + N$: wystarczy
+          napisać frontend generujący LLVM IR.
+    \item Modularność: każdy etap i każdy przebieg to osobne, testowalne narzędzie.
+    \item Poprawność sprawdzamy wielowarstwowo: testy, \texttt{FileCheck},
+          weryfikator, fuzzing, testowanie różnicowe.
+    \item \textbf{LLVM IR}: typowany, w postaci SSA, z blokami podstawowymi
+          i węzłami \texttt{phi}.
+  \end{itemize}
+
+  \vspace{0.5em}
+  \begin{block}{Chcesz spróbować?}
+    Przejdź tutorial Kaleidoscope -- po kilku wieczorach masz własny język z JIT-em.
+  \end{block}
+\end{frame}
+
+% --- BIBLIOGRAFIA ---------------------------------------
+\section{Źródła}
+\begin{frame}{Bibliografia}
+  \scriptsize
+  \begin{thebibliography}{9}
+
+    \bibitem{kaleidoscope}
+    LLVM Project,
+    \textit{My First Language Frontend with LLVM Tutorial (Kaleidoscope)},
+    \url{https://llvm.org/docs/tutorial/}.
+
+    \bibitem{langref}
+    LLVM Project,
+    \textit{LLVM Language Reference Manual},
+    \url{https://llvm.org/docs/LangRef.html}.
+
+    \bibitem{aosa}
+    Chris Lattner,
+    \textit{LLVM}, w: \textit{The Architecture of Open Source Applications},
+    \url{https://aosabook.org/en/v1/llvm.html}.
+
+    \bibitem{dragon}
+    A. Aho, M. Lam, R. Sethi, J. Ullman,
+    \textit{Compilers: Principles, Techniques, and Tools},
+    Pearson, 2006.
+
+    \bibitem{crafting}
+    Robert Nystrom,
+    \textit{Crafting Interpreters},
+    \url{https://craftinginterpreters.com}.
+
+    \bibitem{csmith}
+    X. Yang, Y. Chen, E. Eide, J. Regehr,
+    \textit{Finding and Understanding Bugs in C Compilers}, PLDI 2011.
+  \end{thebibliography}
+\end{frame}
+
+\end{document}

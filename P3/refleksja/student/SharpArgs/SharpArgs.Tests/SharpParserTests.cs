@@ -1,4 +1,4 @@
-//#define STAGE04
+#define STAGE04
 using FluentAssertions;
 
 namespace SharpArgs.Tests;

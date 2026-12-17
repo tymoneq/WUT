@@ -1,4 +1,5 @@
 using System.Reflection;
+using SharpArgs.Exceptions;
 
 namespace SharpArgs;
 
@@ -12,6 +13,7 @@ public abstract class SharpOptions
 
     public SharpOptions()
     {
+        _properties = [.. GetType().GetProperties()];
     }
 
     /// <summary>
@@ -21,7 +23,24 @@ public abstract class SharpOptions
     /// <exception cref="DuplicateValuesException{T}">Thrown if duplicate short names are found among flags.</exception>
     public virtual void ValidateFlags()
     {
-        throw new NotImplementedException();
+        HashSet<char> duplicateSet = new HashSet<char>();
+
+        foreach (var property in _properties)
+        {
+
+            if (property.GetCustomAttribute<FlagAttribute>() is { } flag)
+            {
+                if (property.PropertyType != typeof(bool))
+                {
+                    throw new InvalidTypeException(property.PropertyType);
+                }
+                if (duplicateSet.Contains(flag.Short))
+                {
+                    throw new DuplicateValuesException<char>([flag.Short]);
+                }
+                duplicateSet.Add(flag.Short);
+            }
+        }
     }
 
     /// <summary>
@@ -30,8 +49,21 @@ public abstract class SharpOptions
     /// <exception cref="InvalidTypeException">Thrown if an option property's type is not a <see cref="string"/> and does not implement <see cref="IParsable{TSelf}"/>.</exception>
     public virtual void ValidateOptions()
     {
-        // todo
-        throw new NotImplementedException();
+        foreach (var property in _properties)
+        {
+            if (property.GetCustomAttribute<OptionAttribute>() is not null)
+            {
+                if (typeof(string) == property.PropertyType)
+                {
+                    continue;
+                }
+                if (property.PropertyType.GetInterfaces().Any(s => s.IsGenericType && s.GetGenericTypeDefinition() == typeof(IParsable<>)))
+                {
+                    continue;
+                }
+                throw new InvalidTypeException(property.PropertyType);
+            }
+        }
     }
 
     /// <summary>

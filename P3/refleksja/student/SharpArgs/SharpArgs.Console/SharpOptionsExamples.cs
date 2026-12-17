@@ -1,4 +1,4 @@
-﻿//#define STAGE03
+﻿#define STAGE03
 namespace SharpArgs.Console;
 
 #if STAGE03

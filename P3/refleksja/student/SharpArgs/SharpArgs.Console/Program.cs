@@ -1,4 +1,5 @@
-﻿using static System.Console;
+﻿using System.Reflection;
+using static System.Console;
 
 namespace SharpArgs.Console;
 
@@ -9,6 +10,10 @@ public sealed class Program
         try
         {
             // TODO (Stage03): Invoke `SharpOptionsAssemblyValidator` here...
+            Assembly? assembly = Assembly.GetEntryAssembly();
+            if (assembly == null)
+                return;
+            SharpOptionsAssemblyValidator.ValidateAssembly(assembly);
 
             WriteLine("All SharpOptions models are valid.");
         }

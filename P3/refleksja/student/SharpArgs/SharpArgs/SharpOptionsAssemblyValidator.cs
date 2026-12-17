@@ -14,7 +14,24 @@ public static class SharpOptionsAssemblyValidator
     /// <exception cref="AggregateException">Thrown if one or more validation errors occur, containing all caught exception instances.</exception>
     public static void ValidateAssembly(Assembly assembly)
     {
-        // todo
-        throw new NotImplementedException();
+        var Errors = new List<Exception>();
+        IEnumerable<Type> derived = assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(SharpOptions)));
+
+        foreach (var t in derived)
+        {
+            try
+            {
+                var option = (SharpOptions)Activator.CreateInstance(t, nonPublic: true)!;
+                option.ValidateModel();
+            }
+            catch (Exception e)
+            {
+                Errors.Add(e);
+            }
+        }
+        if (Errors.Count > 0)
+        {
+            throw new AggregateException(Errors);
+        }
     }
 }

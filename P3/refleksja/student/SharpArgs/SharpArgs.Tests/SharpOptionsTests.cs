@@ -1,4 +1,4 @@
-//#define STAGE02
+#define STAGE02
 using FluentAssertions;
 using SharpArgs.Exceptions;
 

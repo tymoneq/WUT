@@ -23,7 +23,7 @@ public abstract class SharpOptions
     /// <exception cref="DuplicateValuesException{T}">Thrown if duplicate short names are found among flags.</exception>
     public virtual void ValidateFlags()
     {
-        HashSet<char> duplicateSet = new HashSet<char>();
+        HashSet<char> duplicateSet = new();
 
         foreach (var property in _properties)
         {
